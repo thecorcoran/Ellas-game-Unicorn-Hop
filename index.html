@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Unicorn Hop — v5.0</title>
-  <meta name="claude:search" content="Unicorn Hop, a gentle side-scrolling flying game for kids. Hold a button to keep a pink winged unicorn in the air through eight colorful lands, stop to eat grass, have baby unicorns and watch them grow up. Candy hills, a crystal lake, mountains with giant candy canes, Christmas trees and rainbows. Works on phones and computers." />
+  <title>Unicorn Hop — v5.1</title>
+  <meta name="claude:search" content="Unicorn Hop, a gentle side-scrolling flying game for kids. Hold a button to keep a pink winged unicorn in the air through nine colorful lands, cross the ocean to a sunny island, stop to eat grass and drink water, have baby unicorns and watch them grow up. Candy hills, a crystal lake, mountains with giant candy canes, Christmas trees and rainbows. Works on phones and computers." />
   <style>
     :root {
       --bg-top: #9ad8ff;
@@ -222,6 +222,13 @@
       box-shadow: 0 4px 12px rgba(155, 114, 255, 0.4);
       transform: scale(1.03);
     }
+    .phase-step.active-drink {
+      background: linear-gradient(135deg, #4db8ff, #2f86e6);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(61, 150, 240, 0.38);
+      transform: scale(1.03);
+    }
+    .phase-step .short { display: none; }
     .phase-arrow { font-size: 11px; color: #b7a6c9; font-weight: 900; }
 
     /* Trail Map Card */
@@ -473,6 +480,16 @@
     .btn-eat {
       background: linear-gradient(135deg, #38c790, #1ba67f);
       border-bottom: 4px solid #167f60;
+    }
+    .btn-drink {
+      background: linear-gradient(135deg, #3fa9f5, #2b78dd);
+      border-bottom: 4px solid #1f5cb0;
+    }
+    /* A soft glow on the button to press next */
+    .dest-dock.visible .action-btn.next { animation: nextGlow 1.3s ease-in-out infinite; }
+    @keyframes nextGlow {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.95), 0 8px 20px rgba(51, 37, 66, 0.2); }
+      50% { box-shadow: 0 0 0 8px rgba(255, 244, 170, 0.9), 0 8px 20px rgba(51, 37, 66, 0.2); }
     }
     .btn-baby {
       background: linear-gradient(135deg, #8b63f5, #ff6fb5);
@@ -727,11 +744,12 @@
       .hud-top { gap: 5px; flex-wrap: nowrap; }
       .hud-group { gap: 4px; flex-wrap: nowrap; }
       .stat-pill { padding: 4px 7px; font-size: 12px; gap: 3px; }
-      .stat-word, .stat-stops, .brand-title { display: none; }
+      .stat-word, .stat-stops, .stat-water, .brand-title, .phase-step .long { display: none; }
+      .phase-step .short { display: inline; }
       .brand-pill { padding: 3px 6px 3px 8px; gap: 5px; }
       .icon-btn { width: 36px; height: 36px; flex: none; }
       .phase-bar { padding: 2px 5px; }
-      .phase-step { padding: 3px 8px; font-size: 11px; }
+      .phase-step { padding: 3px 11px; font-size: 12px; }
       .trail-map { padding: 5px 10px 6px; border-radius: 14px; }
       .trail-map-header { margin-bottom: 3px; }
       .trail-name { display: none; }
@@ -744,7 +762,15 @@
       .hud-status-wrap { display: none; }
       .toast { font-size: 12px; max-width: calc(100vw - 24px); }
     }
+    /* Upright phones: the three buttons sit in a row beside Hop, clear of the unicorns */
     @media (max-width: 480px) {
+      .dest-dock { flex-direction: row; gap: 7px; right: calc(10px + env(safe-area-inset-right)); bottom: calc(40px + env(safe-area-inset-bottom)); }
+      .dest-dock .action-btn {
+        flex-direction: column; gap: 2px; width: 78px; min-width: 0; height: 78px;
+        padding: 6px 4px; border-radius: 20px; font-size: 12.5px; line-height: 1.1; text-align: center;
+      }
+      .dest-dock .action-btn > span:first-child { font-size: 22px; }
+      .hop-dock { left: calc(10px + env(safe-area-inset-left)); }
       .stat-hops { display: none; }
     }
     @media (max-height: 500px) {
@@ -775,7 +801,7 @@
         <div class="brand-pill">
           <span style="font-size:18px" aria-hidden="true">🦄</span>
           <span class="brand-title">Unicorn Hop</span>
-          <button id="versionBtn" class="version-badge" type="button" title="View changelog">v5.0</button>
+          <button id="versionBtn" class="version-badge" type="button" title="View changelog">v5.1</button>
         </div>
       </div>
 
@@ -789,6 +815,11 @@
           <span aria-hidden="true">🌿</span>
           <span class="stat-word">Grass</span>
           <span id="grassCount" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill stat-water" title="Drinks of water">
+          <span aria-hidden="true">💧</span>
+          <span class="stat-word">Water</span>
+          <span id="waterCount" class="stat-value">0</span>
         </div>
         <div class="stat-pill" title="Baby unicorns in your herd">
           <span aria-hidden="true">🐣</span>
@@ -813,11 +844,13 @@
     <!-- Phase Indicator + Trail Map -->
     <div class="hud-center-stack">
       <div class="phase-bar" aria-label="Game cycle">
-        <div id="stepHop" class="phase-step active-hop">1. Hop to Stop</div>
+        <div id="stepHop" class="phase-step active-hop"><span class="long">1. Hop to Stop</span><span class="short">Hop</span></div>
         <span class="phase-arrow">→</span>
-        <div id="stepEat" class="phase-step">2. Eat Grass</div>
+        <div id="stepEat" class="phase-step"><span class="long">2. Eat Grass</span><span class="short">Eat</span></div>
         <span class="phase-arrow">→</span>
-        <div id="stepBaby" class="phase-step">3. Have Baby</div>
+        <div id="stepDrink" class="phase-step"><span class="long">3. Drink Water</span><span class="short">Drink</span></div>
+        <span class="phase-arrow">→</span>
+        <div id="stepBaby" class="phase-step"><span class="long">4. Have Baby</span><span class="short">Baby</span></div>
       </div>
 
       <section class="trail-map" aria-label="Meadow journey map">
@@ -860,24 +893,29 @@
     <!-- Destination-Only Action Buttons (pop up on right side upon arriving at a checkpoint) -->
     <div id="destDock" class="dest-dock" aria-label="Destination actions">
       <button id="eatGrassBtn" class="action-btn btn-eat" type="button">
-        <span>🌿</span>
+        <span id="eatIcon">🌿</span>
         <span id="eatGrassBtnLabel">Eat Grass</span>
+      </button>
+      <button id="drinkBtn" class="action-btn btn-drink" type="button">
+        <span id="drinkIcon">💧</span>
+        <span>Drink Water</span>
       </button>
       <button id="haveBabyBtn" class="action-btn btn-baby" type="button" disabled>
         <span id="haveBabyIcon">🔒</span>
-        <span id="haveBabyLabel">Eat Grass First</span>
+        <span id="haveBabyLabel">Have Baby</span>
       </button>
     </div>
 
     <!-- Open-Sky Title Screen -->
     <div id="welcomeOverlay" class="welcome-overlay">
       <div class="title-hero">
-        <span class="title-ver-pill">✨ v5.0 • 8 Magical Lands</span>
+        <span class="title-ver-pill">✨ v5.1 • 9 Magical Lands</span>
         <h1 class="welcome-title">Unicorn Hop</h1>
-        <p class="welcome-sub">Journey through candy hills, crystal lakes, snowy Christmas trees, rainbows &amp; peaks</p>
+        <p class="welcome-sub">Journey through candy hills, a sunny island, snowy Christmas trees, rainbows &amp; peaks</p>
         <div class="welcome-steps">
           <span class="welcome-chip">Fly to Stop</span>
           <span class="welcome-chip">Eat Grass</span>
+          <span class="welcome-chip">Drink Water</span>
           <span class="welcome-chip">Have Baby</span>
           <span class="welcome-chip">Watch Them Grow</span>
         </div>
@@ -897,8 +935,20 @@
 
         <div class="changelog-entry current">
           <div class="changelog-head">
+            <span class="changelog-ver">Version 5.1</span>
+            <span class="changelog-tag">Current • Update</span>
+          </div>
+          <ul class="changelog-list">
+            <li><strong>Longer Flights:</strong> The lands are more than twice as far apart, so there is much more time in the air.</li>
+            <li><strong>The Ocean and Sunny Island:</strong> Fly out over the sea past leaping dolphins and bright fish to a sandy island with palm trees. If the unicorns come down on the water, they swim!</li>
+            <li><strong>Drink Water:</strong> Every stop has a cool pool. The herd needs to eat grass <em>and</em> drink water before a baby comes, and that is what helps the little ones grow.</li>
+          </ul>
+        </div>
+
+        <div class="changelog-entry">
+          <div class="changelog-head">
             <span class="changelog-ver">Version 5.0</span>
-            <span class="changelog-tag">Current • Major Update</span>
+            <span class="changelog-tag">Major Update</span>
           </div>
           <ul class="changelog-list">
             <li><strong>Stay in the Air:</strong> Hold the Hop button, the Space bar, or anywhere on the sky and Mama keeps flying. Let go and she glides down gently. Quick taps still hop!</li>
@@ -1097,10 +1147,10 @@
     (function () {
       'use strict';
 
-      const GAME_VERSION = 'v5.0';
+      const GAME_VERSION = 'v5.1';
       // Pure manual player-driven control (no auto-flow timers)
 
-      // 8 distinct magical biomes & checkpoints
+      // 9 distinct magical biomes & checkpoints
       const CHECKPOINTS = [
         {
           id: 0, name: 'Clover Meadow', shortName: 'Clover', dist: 0,
@@ -1112,7 +1162,7 @@
           groundTop: [95, 212, 131], groundBot: [45, 161, 87], trailCol: 'rgba(232,212,178,0.36)'
         },
         {
-          id: 1, name: 'Candy Hollow', shortName: 'Candy', dist: 140,
+          id: 1, name: 'Candy Hollow', shortName: 'Candy', dist: 320,
           grassName: 'Sugar Mint Grass', mult: 2, grassStyle: 'candy',
           grassColor: '#ff6fb5', glow: 'rgba(255,140,205,0.45)',
           biome: 'candy',
@@ -1121,7 +1171,7 @@
           groundTop: [255, 204, 228], groundBot: [232, 146, 196], trailCol: 'rgba(255,244,205,0.52)'
         },
         {
-          id: 2, name: 'Sunlit Creek', shortName: 'Creek', dist: 280,
+          id: 2, name: 'Sunlit Creek', shortName: 'Creek', dist: 640,
           grassName: 'Dewy Reed Grass', mult: 2, grassStyle: 'reeds',
           grassColor: '#1cb59e', glow: 'rgba(64,224,208,0.48)',
           biome: 'creek',
@@ -1130,7 +1180,16 @@
           groundTop: [74, 204, 166], groundBot: [34, 148, 128], trailCol: 'rgba(196,236,245,0.45)'
         },
         {
-          id: 3, name: 'Crystal Lake', shortName: 'Lake', dist: 430,
+          id: 3, name: 'Sunny Island', shortName: 'Island', dist: 1040,
+          grassName: 'Beach Breeze Grass', mult: 2, grassStyle: 'island',
+          grassColor: '#58b957', glow: 'rgba(255,226,150,0.55)',
+          biome: 'island',
+          skyTop: [72, 182, 246], skyMid: [170, 228, 255], skyBot: [255, 240, 208],
+          hillFar: [132, 204, 226], hillNear: [98, 188, 206],
+          groundTop: [255, 231, 172], groundBot: [226, 184, 112], trailCol: 'rgba(255,250,225,0.5)'
+        },
+        {
+          id: 4, name: 'Crystal Lake', shortName: 'Lake', dist: 1400,
           grassName: 'Lotus Shore Grass', mult: 2, grassStyle: 'lake',
           grassColor: '#2bc4c9', glow: 'rgba(90,225,245,0.50)',
           biome: 'lake',
@@ -1139,7 +1198,7 @@
           groundTop: [82, 196, 178], groundBot: [38, 134, 142], trailCol: 'rgba(176,234,248,0.52)'
         },
         {
-          id: 4, name: 'Cloudy Mountains', shortName: 'Peaks', dist: 590,
+          id: 5, name: 'Cloudy Mountains', shortName: 'Peaks', dist: 1780,
           grassName: 'Sky-Moss Plumes', mult: 3, grassStyle: 'mountain',
           grassColor: '#e8b648', glow: 'rgba(220,208,255,0.55)',
           biome: 'mountains',
@@ -1148,7 +1207,7 @@
           groundTop: [176, 206, 198], groundBot: [112, 148, 158], trailCol: 'rgba(255,255,255,0.48)'
         },
         {
-          id: 5, name: 'Snowy Christmasland', shortName: 'Xmas', dist: 760,
+          id: 6, name: 'Snowy Christmasland', shortName: 'Xmas', dist: 2140,
           grassName: 'Frosted Holly Grass', mult: 3, grassStyle: 'christmas',
           grassColor: '#269458', glow: 'rgba(255,240,210,0.62)',
           biome: 'christmas',
@@ -1157,7 +1216,7 @@
           groundTop: [242, 248, 255], groundBot: [192, 214, 238], trailCol: 'rgba(255,190,190,0.34)'
         },
         {
-          id: 6, name: 'Cloudy Rainbow Land', shortName: 'Rainbow', dist: 930,
+          id: 7, name: 'Cloudy Rainbow Land', shortName: 'Rainbow', dist: 2500,
           grassName: 'Rainbow Prism Grass', mult: 4, grassStyle: 'rainbow',
           grassColor: '#ff7eb9', glow: 'rgba(255,215,250,0.65)',
           biome: 'rainbow',
@@ -1166,7 +1225,7 @@
           groundTop: [250, 246, 255], groundBot: [218, 206, 248], trailCol: 'rgba(255,220,120,0.44)'
         },
         {
-          id: 7, name: 'Emerald Glade', shortName: 'Emerald', dist: 1100,
+          id: 8, name: 'Emerald Glade', shortName: 'Emerald', dist: 2860,
           grassName: 'Starlit Crystal Grass', mult: 4, grassStyle: 'emerald',
           grassColor: '#19e69b', glow: 'rgba(110,255,195,0.62)',
           biome: 'emerald',
@@ -1200,6 +1259,11 @@
       const hopCircleBtn = document.getElementById('hopCircleBtn');
       const hopCaptionEl = document.getElementById('hopCaption');
       const destDockEl = document.getElementById('destDock');
+      const stepDrinkEl = document.getElementById('stepDrink');
+      const waterCountEl = document.getElementById('waterCount');
+      const drinkBtn = document.getElementById('drinkBtn');
+      const drinkIcon = document.getElementById('drinkIcon');
+      const eatIcon = document.getElementById('eatIcon');
       const eatGrassBtn = document.getElementById('eatGrassBtn');
       const eatGrassBtnLabel = document.getElementById('eatGrassBtnLabel');
       const haveBabyBtn = document.getElementById('haveBabyBtn');
@@ -1260,6 +1324,24 @@
           osc.start(now);
           osc.stop(now + 0.21);
         }
+        playTone(type, from, to, start, length, volume) {
+          if (this.muted || !this.ctx) return;
+          const t = this.ctx.currentTime + start;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(from, t);
+          osc.frequency.exponentialRampToValueAtTime(to, t + length);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(volume, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + length + 0.02);
+        }
+        playSip() { [0, 0.17, 0.34].forEach((t, i) => this.playTone('sine', 260 + i * 40, 620 + i * 60, t, 0.11, 0.12)); }
+        playSplash() { [0, 0.05, 0.11].forEach((t, i) => this.playTone('triangle', 520 - i * 90, 150, t, 0.16, 0.07)); }
         playMunch(bonus = false) {
           if (this.muted || !this.ctx) return;
           const now = this.ctx.currentTime;
@@ -1411,6 +1493,8 @@
         babies: 0,
         stopsReached: 0,
         ateGrassSinceBaby: false,
+        drankSinceBaby: false,
+        water: 0,
         hadBabyAtStop: true,
         windStrength: 0,
         skyCeilingY: 165,
@@ -1485,18 +1569,31 @@
         return { a: last, b: last, t: 0 };
       }
 
-      // Smooth mountain ridge elevation: climbs up into Cloudy Mountains (480m), then descends over the far side to Emerald Glade (660m)
+      // The ocean: two stretches of open water with Sunny Island between them
+      const SEAS = [[725, 967], [1113, 1310]];
+      const ISLAND_DIST = 1040;
+      function isSea(dist) { return SEAS.some(([a, b]) => dist > a && dist < b); }
+      // 0 on dry land, easing to 1 at the shore so the land meets the water level
+      function seaFlatness(dist) {
+        let f = 0;
+        SEAS.forEach(([a, b]) => {
+          const away = dist < a ? a - dist : dist > b ? dist - b : 0;
+          f = Math.max(f, 1 - Math.min(1, away / 30));
+        });
+        return f;
+      }
+
+      // Ground height: Sunny Island's gentle hump, then the big climb over Cloudy Mountains
       function getTerrainElevation(dist) {
-        const mtnCenter = 590;
-        const mtnWidth = 108;
-        const d = (dist - mtnCenter) / mtnWidth;
-        const mainPeak = Math.exp(-d * d * 2.5) * 218;
-        // Secondary craggy shoulder ridges for a more interesting climb
-        const shoulder1 = Math.exp(-Math.pow((dist - 515) / 48, 2)) * 42;
-        const shoulder2 = Math.exp(-Math.pow((dist - 668) / 52, 2)) * 46;
+        const d = (dist - 1780) / 185;
+        const mainPeak = Math.exp(-d * d * 2.5) * 255;
+        const shoulder1 = Math.exp(-Math.pow((dist - 1652) / 80, 2)) * 46;
+        const shoulder2 = Math.exp(-Math.pow((dist - 1916) / 88, 2)) * 50;
         const mtnPeak = mainPeak + shoulder1 + shoulder2;
-        const gentle = Math.sin(dist * 0.032) * 7;
-        return mtnPeak + gentle * (1 - Math.min(1, mtnPeak / 95));
+        const fromIsland = Math.abs(dist - ISLAND_DIST) / 73;
+        const island = fromIsland < 1 ? Math.pow(Math.cos(fromIsland * Math.PI / 2), 2) * 46 : 0;
+        const gentle = Math.sin(dist * 0.032) * 7 * (1 - seaFlatness(dist));
+        return mtnPeak + island + gentle * (1 - Math.min(1, mtnPeak / 95));
       }
 
       function getTerrainSlope(dist) {
@@ -1638,6 +1735,7 @@
           else if (type === 'candy') { color = ['#ff6fb5', '#ffbe3b', '#ffffff', '#6ec6ff'][i % 4]; size = 4.5 + Math.random() * 3.5; life = 0.7 + Math.random() * 0.4; }
           else if (type === 'gold') { color = ['#ffbe3b', '#ffe066', '#ffffff', '#63f0aa'][i % 4]; size = 5 + Math.random() * 4; life = 0.8 + Math.random() * 0.4; }
           else if (type === 'heart') { color = ['#ff6fb5', '#ff4d94', '#ffa8d5'][i % 3]; size = 7 + Math.random() * 5; life = 1.0 + Math.random() * 0.5; }
+          else if (type === 'water') { color = ['#8fdcff', '#4db8ff', '#ffffff', '#c9f1ff'][i % 4]; size = 2.5 + Math.random() * 3; life = 0.5 + Math.random() * 0.35; }
           else if (type === 'sparkle') { color = ['#ffbe3b', '#ffffff', '#ff99d6', '#a67cff'][i % 4]; size = 5 + Math.random() * 5; life = 0.9 + Math.random() * 0.5; }
           state.particles.push({
             x, y,
@@ -1701,28 +1799,32 @@
 
         stepHopEl.className = 'phase-step' + (state.phase === 'hop' ? ' active-hop' : '');
         stepEatEl.className = 'phase-step' + (state.phase === 'eat' ? ' active-eat' : '');
+        stepDrinkEl.className = 'phase-step' + (state.phase === 'drink' ? ' active-drink' : '');
+        waterCountEl.textContent = String(state.water);
         stepBabyEl.className = 'phase-step' + (state.phase === 'baby' ? ' active-baby' : '');
 
         const q = getCurrentGrassQuality();
         const nextCp = CHECKPOINTS[state.nextCheckpointIdx];
 
-        const atDest = state.atCheckpointBonus || state.phase === 'eat' || state.phase === 'baby';
+        const atDest = state.atCheckpointBonus || state.phase !== 'hop';
         destDockEl.classList.toggle('visible', atDest);
         eatGrassBtnLabel.textContent = q.mult > 1 ? `Eat Grass (${q.mult}×)` : 'Eat Grass';
 
-        const canHaveBaby = atDest && state.ateGrassSinceBaby;
+        const ate = state.ateGrassSinceBaby;
+        const drank = state.drankSinceBaby;
+        const canHaveBaby = atDest && ate && drank;
         haveBabyBtn.disabled = !canHaveBaby;
-        if (canHaveBaby) {
-          haveBabyIcon.textContent = '🐣';
-          haveBabyLabel.textContent = 'Have Baby';
-        } else {
-          haveBabyIcon.textContent = '🔒';
-          haveBabyLabel.textContent = 'Eat Grass First';
-        }
+        haveBabyLabel.textContent = 'Have Baby';
+        haveBabyIcon.textContent = canHaveBaby ? '🐣' : '🔒';
+        eatIcon.textContent = ate ? '✅' : '🌿';
+        drinkIcon.textContent = drank ? '✅' : '💧';
 
         const hopLocked = atDest && !state.hadBabyAtStop;
+        eatGrassBtn.classList.toggle('next', hopLocked && !ate);
+        drinkBtn.classList.toggle('next', hopLocked && ate && !drank);
+        haveBabyBtn.classList.toggle('next', hopLocked && canHaveBaby);
         hopCircleBtn.disabled = hopLocked;
-        hopCaptionEl.textContent = hopLocked ? '🔒 EAT & BABY' : 'HOLD TO FLY';
+        hopCaptionEl.textContent = hopLocked ? '🔒 NOT YET' : 'HOLD TO FLY';
 
         const windy = state.windStrength > 0.25 && state.phase === 'hop';
         if (state.phase === 'hop') {
@@ -1731,10 +1833,10 @@
             : 'Hold Hop to fly to the next meadow!';
         } else if (hopLocked) {
           statusTextEl.textContent = canHaveBaby
-            ? `Step 2: Click Have Baby to unlock Hop!`
-            : `Step 1: Click Eat Grass at ${q.name}!`;
+            ? 'All full! Click Have Baby to unlock Hop!'
+            : !ate ? `Click Eat Grass at ${q.name}!` : 'Now click Drink Water at the pool!';
         } else {
-          statusTextEl.textContent = `All set! Eat more grass for another baby, or hold Hop to fly!`;
+          statusTextEl.textContent = `All set! Eat and drink again for another baby, or hold Hop to fly!`;
         }
 
         updateTrailMapUI();
@@ -1761,11 +1863,12 @@
           state.phase = 'eat';
           state.cycleGrass = 0;
           state.ateGrassSinceBaby = false;
+          state.drankSinceBaby = false;
           state.hadBabyAtStop = false;
           state.pendingDist = 0;
           state.fedHerdHere = false;
           releaseHop();
-          showToast(`🚩 Arrived at ${nextCp.name}! Eat Grass & Have Baby to unlock Hop!`, 3000);
+          showToast(`🚩 Arrived at ${nextCp.name}! Time to eat grass and drink water!`, 3000);
           addFloatingText(mx, state.groundY - 128 * state.mama.scale, `🚩 ${nextCp.name}!`, '#c97c00');
           state.nextCheckpointIdx += 1;
           updateHUD();
@@ -1801,6 +1904,7 @@
           state.cycleHops = 0;
           state.atCheckpointBonus = false;
           state.ateGrassSinceBaby = false;
+          state.drankSinceBaby = false;
           advanceNextMeadowIfComplete();
           sound.playPhaseShift();
           if (fromAuto) showToast('Time to hop & soar onward! 🪽🌈');
@@ -1842,7 +1946,7 @@
         state.mama.squashY = 1.13;
 
         const windPenalty = Math.round(state.windStrength * 6.5);
-        state.pendingDist = Math.min(40, state.pendingDist + Math.max(9, 17 - windPenalty));
+        state.pendingDist = Math.min(50, state.pendingDist + Math.max(12, 22 - windPenalty));
         state.atCheckpointBonus = false;
 
         const mamaX = getMamaX();
@@ -1867,10 +1971,7 @@
         state.grass += q.mult;
         state.cycleGrass += 1;
         state.ateGrassSinceBaby = true;
-        if (!state.fedHerdHere) {
-          state.fedHerdHere = true;
-          growHerd();
-        }
+        growIfFed();
         state.lastActionTime = performance.now();
         state.mama.munchTimer = 0.42;
         state.mama.headDip = 1;
@@ -1897,7 +1998,20 @@
         updateHUD();
       }
 
-      // Every stop where the herd eats, the babies get bigger. Grown-ups stay forever.
+      // Food and water together help the babies grow, once at each stop
+      function growIfFed() {
+        if (state.fedHerdHere || !state.ateGrassSinceBaby || !state.drankSinceBaby) return;
+        state.fedHerdHere = true;
+        growHerd();
+      }
+
+      function needsMessage() {
+        if (!state.ateGrassSinceBaby) return 'The unicorns are hungry! Eat Grass first 🌿';
+        if (!state.drankSinceBaby) return 'The unicorns are thirsty! Drink Water first 💧';
+        return 'Click Have Baby before flying on! 🐣';
+      }
+
+      // Every stop where the herd eats and drinks, the babies get bigger. Grown-ups stay forever.
       function growHerd() {
         const justGrown = [];
         state.foals.forEach((foal) => {
@@ -1937,11 +2051,9 @@
       function handleHopAction() {
         sound.unlock();
         if (!state.started) { startGame(); return; }
-        const atDest = state.atCheckpointBonus || state.phase === 'eat' || state.phase === 'baby';
+        const atDest = state.atCheckpointBonus || state.phase !== 'hop';
         if (atDest && !state.hadBabyAtStop) {
-          showToast(state.ateGrassSinceBaby
-            ? 'Click Have Baby first before hopping onward! 🐣'
-            : 'Click Eat Grass and Have Baby before hopping onward! 🌿', 2200);
+          showToast(needsMessage(), 2200);
           return;
         }
         if (state.phase !== 'hop') {
@@ -1978,15 +2090,38 @@
         doEatGrass(false);
       }
 
+      function handleDrinkButton() {
+        sound.unlock();
+        if (!state.started || (!state.atCheckpointBonus && state.phase === 'hop')) return;
+        state.phase = 'drink';
+        state.scrollSpeed = 0;
+        state.water += 1;
+        state.drankSinceBaby = true;
+        state.lastActionTime = performance.now();
+        state.mama.munchTimer = 0.9;
+        state.mama.headDip = Math.max(state.mama.headDip, 0.7);
+        const mamaX = getMamaX();
+        spawnParticles(mamaX + 62 * state.mama.scale, state.groundY + 8, 'water', 9);
+        addFloatingText(mamaX + 46 * state.mama.scale, state.groundY - 36 * state.mama.scale, '💧 Slurp!', '#1f6fc4');
+        state.foals.forEach((foal, i) => {
+          foal.munchTimer = 0.8 + Math.random() * 0.3;
+          if (i < 10) spawnParticles(foal.x + 34 * state.mama.scale, state.groundY + foal.depth + 6, 'water', 2);
+        });
+        sound.playSip();
+        growIfFed();
+        updateHUD();
+      }
+
       function handleBabyButton() {
         sound.unlock();
         if (!state.started || (!state.atCheckpointBonus && state.phase === 'hop')) return;
-        if (!state.ateGrassSinceBaby) {
-          showToast('Eat some grass first before having a baby unicorn! 🌿', 2200);
+        if (!state.ateGrassSinceBaby || !state.drankSinceBaby) {
+          showToast(needsMessage(), 2200);
           return;
         }
         state.phase = 'baby';
-        state.ateGrassSinceBaby = false; // Must eat more grass before having another baby!
+        state.ateGrassSinceBaby = false; // Eat and drink again before another baby!
+        state.drankSinceBaby = false;
         state.hadBabyAtStop = true; // Unlocks circular Hop button!
         state.scrollSpeed = 0;
         const mamaX = getMamaX();
@@ -2023,6 +2158,8 @@
         state.nextCheckpointIdx = 1;
         state.atCheckpointBonus = false;
         state.ateGrassSinceBaby = false;
+        state.drankSinceBaby = false;
+        state.water = 0;
         state.hadBabyAtStop = true;
         state.windStrength = 0;
         state.windStreaks = [];
@@ -2510,7 +2647,7 @@
         // Soft ambient shimmer across the whole meadow floor
         ctx.save();
         ctx.globalAlpha = alpha;
-        const meadowSpan = Math.min(w * 1.15, Math.max(460, w));
+        const meadowSpan = Math.min(cp.biome === 'island' ? 1050 : 1560, w * 1.15, Math.max(460, w));
         const leftEdge = Math.max(-40, sx - meadowSpan * 0.55);
         const rightEdge = Math.min(w + 40, sx + meadowSpan * 0.55);
 
@@ -2531,6 +2668,10 @@
           carpetGrad.addColorStop(0, 'rgba(98, 218, 232, 0.55)');
           carpetGrad.addColorStop(0.28, 'rgba(56, 186, 174, 0.92)');
           carpetGrad.addColorStop(1, 'rgba(28, 118, 126, 0.98)');
+        } else if (cp.grassStyle === 'island') {
+          carpetGrad.addColorStop(0, 'rgba(255, 238, 190, 0.6)');
+          carpetGrad.addColorStop(0.3, 'rgba(248, 217, 148, 0.95)');
+          carpetGrad.addColorStop(1, 'rgba(222, 178, 104, 0.98)');
         } else if (cp.grassStyle === 'christmas') {
           carpetGrad.addColorStop(0, 'rgba(242, 248, 255, 0.72)');
           carpetGrad.addColorStop(0.28, 'rgba(62, 148, 102, 0.92)');
@@ -2592,6 +2733,8 @@
               col = rIdx === 0 ? '#5c8f78' : (rIdx === 1 ? '#7fb394' : '#a8cf9e');
             } else if (cp.grassStyle === 'lake') {
               col = rIdx === 0 ? '#168794' : (rIdx === 1 ? '#28b8bd' : '#58dfe0');
+            } else if (cp.grassStyle === 'island') {
+              col = rIdx === 0 ? '#3f9f55' : (rIdx === 1 ? '#5dbb58' : '#8fd06a');
             } else if (cp.grassStyle === 'christmas') {
               col = (bi % 3 === 0) ? '#e8f4ff' : (rIdx === 0 ? '#1b6e44' : '#2c9960');
             } else if (cp.grassStyle === 'rainbow') {
@@ -2634,6 +2777,9 @@
               } else if (cp.grassStyle === 'lake') {
                 ctx.fillStyle = '#ff99cc';
                 ctx.beginPath(); ctx.arc(tipX, tipY - 1, 3.6, 0, Math.PI * 2); ctx.fill();
+              } else if (cp.grassStyle === 'island') {
+                ctx.fillStyle = bi % 2 ? '#ff7096' : '#ffb03b';
+                ctx.beginPath(); ctx.arc(tipX, tipY - 1, 3.8, 0, Math.PI * 2); ctx.fill();
               } else if (cp.grassStyle === 'christmas') {
                 ctx.fillStyle = '#ff4d6d';
                 ctx.beginPath(); ctx.arc(tipX, tipY - 1, 3.4, 0, Math.PI * 2); ctx.fill();
@@ -2657,8 +2803,8 @@
 
       // Giant snowy candy canes planted along the mountain climb
       const MOUNTAIN_CANES = [
-        [484, 74, 0], [499, 104, 1], [512, 80, 2], [527, 122, 0], [541, 90, 1], [556, 116, 2], [570, 84, 0], [581, 130, 1],
-        [606, 124, 2], [619, 88, 0], [633, 114, 1], [648, 82, 2], [663, 118, 0], [679, 92, 1], [694, 76, 2]
+        [1594, 74, 0], [1621, 104, 1], [1644, 80, 2], [1670, 122, 0], [1694, 90, 1], [1720, 116, 2], [1745, 84, 0], [1764, 130, 1],
+        [1808, 124, 2], [1831, 88, 0], [1855, 114, 1], [1882, 82, 2], [1908, 118, 0], [1936, 92, 1], [1962, 76, 2]
       ];
       const CANE_STRIPES = ['#f0365f', '#ff6fb5', '#1fb981'];
 
@@ -2721,7 +2867,7 @@
         const dist = state.trailDist;
 
         // Always-visible distant snow-capped mountain range (grows taller & closer near Cloudy Mountains at 480m!)
-        const mtnProximity = Math.max(0.28, 1 - Math.abs(dist - 590) / 420);
+        const mtnProximity = Math.max(0.28, 1 - Math.abs(dist - 1780) / 720);
         ctx.save();
         ctx.globalAlpha = 0.35 + mtnProximity * 0.62;
         const mtnScale = 0.68 + mtnProximity * 0.58;
@@ -2753,7 +2899,7 @@
         ctx.restore();
 
         // Extra-rich Candy Hollow Wonderland (swirled lollipops, giant candy canes, frosting cupcake hills, drifting sprinkles)
-        const candyVis = Math.max(0, 1 - Math.abs(dist - 140) / 170);
+        const candyVis = Math.max(0, 1 - Math.abs(dist - 320) / 290);
         if (candyVis > 0.04) {
           ctx.save();
           ctx.globalAlpha = candyVis;
@@ -2894,8 +3040,8 @@
           ctx.restore();
         }
 
-        // Crystal Lake scenery (near dist 430): wide shimmering water, sailboat, lily pads
-        const lakeVis = Math.max(0, 1 - Math.abs(dist - 430) / 155);
+        // Crystal Lake scenery: wide shimmering water, sailboat, lily pads
+        const lakeVis = Math.max(0, 1 - Math.abs(dist - 1400) / 200);
         if (lakeVis > 0.04) {
           ctx.save();
           ctx.globalAlpha = lakeVis;
@@ -2939,8 +3085,8 @@
           ctx.restore();
         }
 
-        // Snowy Christmasland scenery (near dist 760): decorated evergreen trees, falling snow, lamp posts
-        const xmasVis = Math.max(0, 1 - Math.abs(dist - 760) / 160);
+        // Snowy Christmasland scenery: decorated evergreen trees, falling snow, lamp posts
+        const xmasVis = Math.max(0, 1 - Math.abs(dist - 2140) / 270);
         if (xmasVis > 0.04) {
           ctx.save();
           ctx.globalAlpha = xmasVis;
@@ -2998,8 +3144,8 @@
           ctx.restore();
         }
 
-        // Cloudy Rainbow Land scenery (near dist 930): giant arched sky rainbows & fluffy cotton trail clouds
-        const rbVis = Math.max(0, 1 - Math.abs(dist - 930) / 165);
+        // Cloudy Rainbow Land scenery: giant arched sky rainbows & fluffy cotton trail clouds
+        const rbVis = Math.max(0, 1 - Math.abs(dist - 2500) / 270);
         if (rbVis > 0.04) {
           ctx.save();
           ctx.globalAlpha = rbVis * 0.85;
@@ -3021,8 +3167,8 @@
           ctx.restore();
         }
 
-        // Emerald Glade enchanted pine trees (near dist 1100)
-        const emVis = Math.max(0, 1 - Math.abs(dist - 1100) / 160);
+        // Emerald Glade enchanted pine trees
+        const emVis = Math.max(0, 1 - Math.abs(dist - 2860) / 270);
         if (emVis > 0.05) {
           ctx.save();
           ctx.globalAlpha = emVis;
@@ -3043,6 +3189,282 @@
         }
       }
 
+      // A cool pool in front of the herd at every stop
+      function drawDrinkingPool(sx, gy) {
+        const ms = state.mama.scale;
+        const left = sx - 390 * ms;
+        const right = sx + 148 * ms;
+        const cx = (left + right) / 2;
+        const rx = (right - left) / 2;
+        const cy = gy + 40 * ms;
+        const ry = 27 * ms;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 250, 228, 0.9)';
+        ctx.beginPath(); ctx.ellipse(cx, cy + 1, rx + 9, ry + 6, 0, 0, Math.PI * 2); ctx.fill();
+        const g = ctx.createLinearGradient(0, cy - ry, 0, cy + ry);
+        g.addColorStop(0, '#a9ecff');
+        g.addColorStop(0.5, '#5cc6f4');
+        g.addColorStop(1, '#3497e0');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 9; i++) {
+          const x = left + ((i * 97 + 30) % (rx * 2)) + Math.sin(state.time * 1.6 + i) * 6;
+          const y = cy - ry * 0.55 + (i % 4) * ry * 0.38;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 18, y); ctx.stroke();
+        }
+        if (state.phase === 'drink') {
+          const ring = (x, y, k) => {
+            const r = (state.time * 1.3 + k) % 1;
+            ctx.strokeStyle = `rgba(255,255,255,${0.9 * (1 - r)})`;
+            ctx.beginPath(); ctx.ellipse(x, y, 5 + r * 24, 2 + r * 8, 0, 0, Math.PI * 2); ctx.stroke();
+          };
+          ring(sx + 66 * ms, gy + 22 * ms, 0);
+          ring(sx + 66 * ms, gy + 22 * ms, 0.5);
+          state.foals.slice(0, 12).forEach((f, i) => ring(f.x + 34 * ms, gy + 20 * ms + f.depth * 0.7, i * 0.37));
+        }
+        ctx.restore();
+      }
+
+      // ---- Ocean and Sunny Island ----
+      const ISLAND_PALMS = [[982, 92, -0.16], [997, 132, -0.07], [1012, 108, 0.1], [1029, 142, -0.05], [1061, 126, 0.09], [1078, 146, 0.05], [1094, 100, 0.17]];
+      const DOLPHINS = [770, 806, 842, 880, 916, 1142, 1176, 1212, 1250, 1284];
+      const FISH_COLORS = ['#ffb03b', '#ff7eb9', '#ffe670', '#ff8b5c', '#c9a2ff'];
+
+      function drawPalm(x, y, tall, lean, k) {
+        const sway = Math.sin(state.time * 1.3 + k) * 0.03;
+        const topX = x + tall * (lean * 1.6 + sway);
+        const topY = y - tall;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#a8713f';
+        ctx.lineWidth = tall * 0.085;
+        ctx.beginPath();
+        ctx.moveTo(x, y + 8);
+        ctx.quadraticCurveTo(x + tall * lean * 0.2, y - tall * 0.55, topX, topY);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(112, 68, 32, 0.55)';
+        ctx.lineWidth = 2;
+        for (let i = 1; i < 7; i++) {
+          const t = i / 7;
+          const px = (1 - t) * (1 - t) * x + 2 * (1 - t) * t * (x + tall * lean * 0.2) + t * t * topX;
+          const py = (1 - t) * (1 - t) * (y + 8) + 2 * (1 - t) * t * (y - tall * 0.55) + t * t * topY;
+          ctx.beginPath(); ctx.moveTo(px - tall * 0.04, py + 1); ctx.lineTo(px + tall * 0.04, py - 1); ctx.stroke();
+        }
+        const L = tall * 0.56;
+        [-2.95, -2.5, -2.0, -1.2, -0.68, -0.2].forEach((a, i) => {
+          const ang = a + sway * 2;
+          const ex = topX + Math.cos(ang) * L;
+          const ey = topY + Math.sin(ang) * L * 0.5 + L * 0.34;
+          const mx = topX + Math.cos(ang) * L * 0.55;
+          const my = topY + Math.sin(ang) * L * 0.75 - L * 0.1;
+          ctx.fillStyle = i % 2 ? '#2f9d57' : '#4cbd62';
+          ctx.beginPath();
+          ctx.moveTo(topX, topY);
+          ctx.quadraticCurveTo(mx, my - L * 0.13, ex, ey);
+          ctx.quadraticCurveTo(mx, my + L * 0.17, topX, topY);
+          ctx.fill();
+        });
+        ctx.fillStyle = '#8a5527';
+        [[-5, 4], [5, 5], [0, 8]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(topX + a, topY + b, tall * 0.042, 0, Math.PI * 2); ctx.fill(); });
+        ctx.restore();
+      }
+
+      function drawDolphin(x, y, size, tilt) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tilt);
+        ctx.scale(size, size);
+        ctx.fillStyle = '#5b8fc9';
+        ctx.beginPath();
+        ctx.moveTo(44, 3);
+        ctx.quadraticCurveTo(30, -4, 26, -8);
+        ctx.quadraticCurveTo(4, -21, -24, -5);
+        ctx.lineTo(-44, -13);
+        ctx.quadraticCurveTo(-38, -1, -45, 10);
+        ctx.lineTo(-25, 2);
+        ctx.quadraticCurveTo(4, 15, 30, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath(); ctx.moveTo(2, -13); ctx.quadraticCurveTo(-7, -25, -15, -27); ctx.quadraticCurveTo(-11, -17, -12, -11); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#dff0ff';
+        ctx.beginPath(); ctx.moveTo(40, 4); ctx.quadraticCurveTo(12, 4, -18, 2); ctx.quadraticCurveTo(8, 14, 30, 7); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#23324d';
+        ctx.beginPath(); ctx.arc(25, -2, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawOcean(mamaX, groundAtDist) {
+        const w = state.width;
+        const h = state.height;
+        const ms = state.mama.scale;
+        const toX = (d) => mamaX + (d - state.trailDist) * PIXELS_PER_METER;
+        // Sunny Island itself is all sand, down to the sea floor
+        const i0 = SEAS[0][1];
+        const i1 = SEAS[1][0];
+        if (toX(i1) > -700 && toX(i0) < w + 700) {
+          const top = groundAtDist(ISLAND_DIST);
+          const sand = ctx.createLinearGradient(0, top, 0, h);
+          sand.addColorStop(0, '#ffeab4');
+          sand.addColorStop(1, '#e2b36c');
+          ctx.fillStyle = sand;
+          ctx.beginPath();
+          ctx.moveTo(toX(i0) - (h - top) * 1.1, h + 20);
+          for (let d = i0 - 1.5; d <= i1 + 1.5; d += 1.5) ctx.lineTo(toX(d), groundAtDist(d) - 1);
+          ctx.lineTo(toX(i1) + (h - top) * 1.1, h + 20);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        SEAS.forEach(([a, b]) => {
+          const xa = toX(a);
+          const xb = toX(b);
+          if (xb < -260 || xa > w + 260) return;
+          const surf = groundAtDist((a + b) / 2);
+
+          // Mainland beaches fade from grass to sand and run down under the water
+          const beach = (edgeDist, dir) => {
+            const edge = toX(edgeDist);
+            const under = (h - surf + 20) * 0.95;
+            if (edge < -under - 20 || edge > w + under + 20) return;
+            const g = ctx.createLinearGradient(edge + dir * 230, 0, edge + dir * 70, 0);
+            g.addColorStop(0, 'rgba(250, 220, 156, 0)');
+            g.addColorStop(1, 'rgba(250, 220, 156, 1)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.moveTo(edge - dir * under, h + 20);
+            for (let k = -12; k <= 230; k += 11) ctx.lineTo(edge + dir * k, groundAtDist(edgeDist + dir * k / PIXELS_PER_METER) - 1);
+            ctx.lineTo(edge + dir * 230, h + 20);
+            ctx.closePath();
+            ctx.fill();
+          };
+          if (a < ISLAND_DIST) beach(a, -1);
+          else beach(b, 1);
+
+          // Leaping dolphins
+          DOLPHINS.forEach((d, i) => {
+            if (d < a || d > b) return;
+            const t = ((state.time * 0.42 + i * 0.37) % 1) * 1.7;
+            if (t > 1) return;
+            const x = toX(d) + (t - 0.5) * 190 * ms;
+            if (x < -80 || x > w + 80) return;
+            drawDolphin(x, surf + 22 - Math.sin(t * Math.PI) * 118 * ms, 0.95 * ms, (t - 0.5) * 1.7);
+          });
+
+          // Water, with a wavy top and sloping shores
+          const L = Math.max(-40, xa);
+          const Rr = Math.min(w + 40, xb);
+          const depth = h - surf + 20;
+          ctx.save();
+          const g = ctx.createLinearGradient(0, surf, 0, h);
+          g.addColorStop(0, '#62d3ee');
+          g.addColorStop(0.35, '#2fa9dd');
+          g.addColorStop(1, '#1c6fb8');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(L + (xa > -40 ? depth * 0.9 : 0), h + 20);
+          const off = state.trailDist * PIXELS_PER_METER;
+          for (let x = L; x < Rr + 12; x += 12) {
+            const xx = Math.min(x, Rr);
+            const calm = Math.min(1, (xx - xa) / 60, (xb - xx) / 60);
+            ctx.lineTo(xx, surf + Math.sin((xx + off) * 0.03 + state.time * 2) * 3 * calm);
+          }
+          ctx.lineTo(Rr - (xb < w + 40 ? depth * 0.9 : 0), h + 20);
+          ctx.closePath();
+          ctx.fill();
+          ctx.clip();
+
+          // Foamy crests, coral and fish under the surface
+          ctx.lineCap = 'round';
+          for (let d = Math.ceil(a / 5) * 5; d < b; d += 5) {
+            const x = toX(d);
+            if (x < -60 || x > w + 60) continue;
+            const k = d / 5;
+            ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+            ctx.lineWidth = 2.6;
+            const cy = surf + 9 + (k % 3) * 13;
+            const cx = x + Math.sin(state.time * 1.5 + k) * 9;
+            ctx.beginPath(); ctx.moveTo(cx - 13, cy); ctx.quadraticCurveTo(cx, cy - 6, cx + 13, cy); ctx.stroke();
+            if (k % 4 === 0) {
+              ctx.strokeStyle = ['#ff8fb4', '#ffb871', '#c7a1ff'][(k / 4) % 3];
+              ctx.lineWidth = 8;
+              [-0.5, 0, 0.5].forEach((q) => { ctx.beginPath(); ctx.moveTo(x, h + 6); ctx.quadraticCurveTo(x + q * 16, h - 18, x + q * 50, h - 34 + Math.abs(q) * 16); ctx.stroke(); });
+            }
+            if (k % 3 === 1) {
+              const fx = x + Math.sin(state.time * 0.6 + k) * 34;
+              const dir = Math.cos(state.time * 0.6 + k) > 0 ? 1 : -1;
+              const fy = surf + 62 + ((k * 37) % 5) * Math.max(8, (depth - 120) / 5);
+              ctx.fillStyle = FISH_COLORS[k % 5];
+              ctx.beginPath(); ctx.ellipse(fx, fy, 12, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(fx - dir * 9, fy); ctx.lineTo(fx - dir * 20, fy - 7); ctx.lineTo(fx - dir * 20, fy + 7); ctx.closePath(); ctx.fill();
+              ctx.fillStyle = '#1c2b4a';
+              ctx.beginPath(); ctx.arc(fx + dir * 6, fy - 1.5, 1.6, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+          ctx.restore();
+        });
+
+        ISLAND_PALMS.forEach(([d, tall, lean], i) => {
+          const x = toX(d);
+          if (x > -140 && x < w + 140) drawPalm(x, groundAtDist(d), tall * (0.85 + ms * 0.35), lean, i);
+        });
+      }
+
+      // Open sea all the way to the horizon while crossing, with far-off islets
+      function drawFarOcean(w, gy) {
+        const vis = Math.max(0, Math.min(1, (330 - Math.abs(state.trailDist - 1018)) / 70));
+        if (vis <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = vis;
+        const g = ctx.createLinearGradient(0, gy - 78, 0, gy + 30);
+        g.addColorStop(0, '#a5e6f8');
+        g.addColorStop(1, '#4fc0e6');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, gy - 78, w, state.viewH - gy + 78);
+        for (let i = 0; i < 3; i++) {
+          const span = w + 360;
+          const x = ((i * 430 + 210 - state.worldX * 0.1) % span + span) % span - 120;
+          ctx.fillStyle = '#f5dca0';
+          ctx.beginPath(); ctx.ellipse(x, gy - 62, 54, 9, 0, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = '#58b56f';
+          ctx.beginPath(); ctx.ellipse(x + 4, gy - 67, 32, 12, 0, Math.PI, 0); ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 16; i++) {
+          const span = w + 120;
+          const x = ((i * 113 + Math.sin(state.time + i) * 8 - state.worldX * 0.22) % span + span) % span - 50;
+          const y = gy - 56 + (i % 4) * 14;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 20, y); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Hide the legs of a swimming unicorn below the waterline and ring it with ripples
+      function drawSwimming(who, x, lineY, width, draw) {
+        const swim = who.swim || 0;
+        if (swim < 0.04) { draw(0); return; }
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x - 400, -200, 800, lineY + 200);
+        ctx.clip();
+        draw(swim);
+        ctx.restore();
+        ctx.save();
+        ctx.strokeStyle = `rgba(255,255,255,${0.85 * swim})`;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        const wob = Math.sin(state.time * 3 + x) * 3;
+        ctx.beginPath(); ctx.ellipse(x - 4, lineY, width + wob, 5, 0, 0, Math.PI); ctx.stroke();
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath(); ctx.ellipse(x - 4, lineY + 2, width * 1.35 + wob, 9, 0, 0.25, Math.PI - 0.25); ctx.stroke();
+        ctx.restore();
+      }
+
       function drawCheckpointWorldProps(mamaX, groundY, groundAtDist) {
         CHECKPOINTS.forEach((cp) => {
           if (cp.id === 0) return;
@@ -3053,6 +3475,8 @@
           const cpGroundY = groundY - (getTerrainElevation(cp.dist) - getTerrainElevation(state.trailDist));
           ctx.save();
           drawBiomeGrassPatch(cp, sx, cpGroundY, (x) => groundAtDist(state.trailDist + (x - mamaX) / PIXELS_PER_METER));
+
+          drawDrinkingPool(sx, cpGroundY);
 
           // Keep the sign readable when the camera is far away
           const signScale = Math.max(1, Math.min(1.7, 0.95 / state.zoom));
@@ -3132,7 +3556,7 @@
         if (state.bumpWobble > 0) state.bumpWobble = Math.max(0, state.bumpWobble - dt * 1.4);
 
         // Compute live wind strength on Cloudy Mountains climb (360m..580m)
-        const targetWind = Math.max(0, 1 - Math.abs(state.trailDist - 575) / 145);
+        const targetWind = Math.max(0, 1 - Math.abs(state.trailDist - 1750) / 230);
         state.windStrength += (targetWind - state.windStrength) * Math.min(1, dt * 3);
 
         // Spawn sweeping wind streaks in the sky while climbing
@@ -3177,8 +3601,20 @@
             state.mama.vy = 0;
             state.mama.squashX = 1.07;
             state.mama.squashY = 0.94;
+            if (isSea(state.trailDist)) {
+              spawnParticles(getMamaX(), state.groundY, 'water', 16);
+              sound.playSplash();
+            }
           }
         }
+
+        // On the ocean a unicorn that comes down swims, sitting low in the water
+        const swimEase = (who, dist) => {
+          const want = isSea(dist) && who.yOffset < 3 ? 1 : 0;
+          who.swim = (who.swim || 0) + (want - (who.swim || 0)) * Math.min(1, dt * 9);
+        };
+        swimEase(state.mama, state.trailDist);
+        state.foals.forEach((foal) => swimEase(foal, state.trailDist + (foal.x - getMamaX()) / PIXELS_PER_METER));
 
         // Continuous glitter flow behind Mama when flying or moving!
         if (state.started && (state.mama.yOffset > 6 || state.scrollSpeed > 30) && Math.random() < 0.72) {
@@ -3199,8 +3635,8 @@
         state.mama.squashX += (1 - state.mama.squashX) * Math.min(1, dt * 12);
         state.mama.squashY += (1 - state.mama.squashY) * Math.min(1, dt * 12);
 
-        const targetDip = state.phase === 'eat' && state.mama.yOffset < 5
-          ? (state.mama.munchTimer > 0 ? 0.96 + Math.sin(state.time * 26) * 0.08 : 0.80 + Math.sin(state.time * 3.5) * 0.04)
+        const targetDip = (state.phase === 'eat' || state.phase === 'drink') && state.mama.yOffset < 5
+          ? state.phase === 'drink' ? 1.34 + Math.sin(state.time * 9) * 0.04 : (state.mama.munchTimer > 0 ? 0.96 + Math.sin(state.time * 26) * 0.08 : 0.80 + Math.sin(state.time * 3.5) * 0.04)
           : 0;
         state.mama.headDip += (targetDip - state.mama.headDip) * Math.min(1, dt * 9);
         if (state.mama.munchTimer > 0) state.mama.munchTimer -= dt;
@@ -3363,7 +3799,7 @@
         ctx.arc(sunX, sunY, 31, 0, Math.PI * 2);
         ctx.fill();
 
-        const cloudTint = state.trailDist > 90 && state.trailDist < 220 ? 'rgba(255,232,245,0.9)' : 'rgba(255,255,255,0.88)';
+        const cloudTint = state.trailDist > 210 && state.trailDist < 460 ? 'rgba(255,232,245,0.9)' : 'rgba(255,255,255,0.88)';
         state.clouds.forEach((c) => drawCloud(c.x, c.y, c.scale, cloudTint));
 
         // Biome-specific far props (lollipops, snow-capped mountains, enchanted pines)
@@ -3396,9 +3832,15 @@
         ctx.closePath();
         ctx.fill();
 
+        ctx.save();
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        drawFarOcean(state.viewW, state.groundRealY);
+        ctx.restore();
+
         // Sparkling creek near Sunlit Creek
-        if (Math.abs(state.trailDist - 300) < 95) {
-          ctx.fillStyle = 'rgba(100, 224, 250, 0.56)';
+        const creekVis = Math.max(0, Math.min(1, (130 - Math.abs(state.trailDist - 640)) / 40));
+        if (creekVis > 0) {
+          ctx.fillStyle = `rgba(100, 224, 250, ${0.56 * creekVis})`;
           ctx.fillRect(0, groundY - 4, w, 14);
         }
 
@@ -3467,8 +3909,8 @@
         ctx.stroke();
 
         // Peppermint swirl stepping dots in Candy Hollow!
-        if (Math.abs(state.trailDist - 140) < 120) {
-          for (let d = 50; d <= 240; d += 22) {
+        if (Math.abs(state.trailDist - 320) < 260) {
+          for (let d = 154; d <= 506; d += 22) {
             const px = mamaXRef + (d - state.trailDist) * PIXELS_PER_METER;
             if (px < -20 || px > w + 20) continue;
             const py = groundAtDist(d) + 10;
@@ -3488,7 +3930,7 @@
           const sway = Math.sin(state.time * 2.4 + f.phase) * 2;
           const fDist = state.trailDist + (f.x - mamaXRef) / PIXELS_PER_METER;
           const fy = groundAtDist(fDist) + f.yOffset;
-          if (fy < h - 8) {
+          if (fy < h - 8 && !isSea(fDist - 4) && !isSea(fDist + 4)) {
             ctx.fillStyle = f.color;
             ctx.beginPath();
             ctx.arc(f.x + sway, fy, f.size, 0, Math.PI * 2);
@@ -3501,6 +3943,7 @@
         });
 
         const mamaX = getMamaX();
+        drawOcean(mamaX, groundAtDist);
         drawMountainCanes(mamaX, groundAtDist);
         drawCheckpointWorldProps(mamaX, groundY, groundAtDist);
 
@@ -3533,13 +3976,13 @@
           ctx.ellipse(foal.x, foalGroundY + 7, shadowW, 5.5, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          const fDip = state.phase === 'eat' && foal.yOffset < 4
-            ? (foal.munchTimer > 0 ? 0.92 + Math.sin(state.time * 22 + idx) * 0.08 : 0.74)
+          const fDip = (state.phase === 'eat' || state.phase === 'drink') && foal.yOffset < 4
+            ? state.phase === 'drink' ? 1.28 + Math.sin(state.time * 8 + idx) * 0.05 : (foal.munchTimer > 0 ? 0.92 + Math.sin(state.time * 22 + idx) * 0.08 : 0.74)
             : 0;
 
-          drawRealisticUnicorn({
+          drawSwimming(foal, foal.x, foalGroundY + 1, 44 * fScale, (swim) => drawRealisticUnicorn({
             x: foal.x,
-            y: foalGroundY + 8 - foal.yOffset,
+            y: foalGroundY + 8 - foal.yOffset + swim * (46 * fScale + Math.sin(state.time * 2.4 + idx) * 2),
             scale: fScale,
             bodyColor: foal.palette.body,
             highlightColor: foal.palette.highlight,
@@ -3556,8 +3999,8 @@
             lite,
             time: state.time,
             legPhase: idx * 1.3,
-            moving: state.scrollSpeed > 25
-          });
+            moving: state.scrollSpeed > 25 || swim > 0.3
+          }));
         });
 
         // Mama winged unicorn
@@ -3570,9 +4013,9 @@
         const slopeTilt = getTerrainSlope(state.trailDist) * 0.65;
         const wobbleRot = slopeTilt + (state.bumpWobble > 0 ? Math.sin(state.time * 36) * 0.14 * state.bumpWobble : 0);
 
-        drawRealisticUnicorn({
+        drawSwimming(state.mama, mamaX, groundY + 1, 50 * state.mama.scale, (swim) => drawRealisticUnicorn({
           x: mamaX,
-          y: groundY + 9 - state.mama.yOffset,
+          y: groundY + 9 - state.mama.yOffset + swim * (46 * state.mama.scale + Math.sin(state.time * 2.4) * 2.5),
           scale: state.mama.scale * 1.12,
           bodyColor: '#f7b2d4',
           highlightColor: '#ffe0f0',
@@ -3588,9 +4031,9 @@
           squashY: state.mama.squashY,
           time: state.time,
           legPhase: 0,
-          moving: state.scrollSpeed > 25,
+          moving: state.scrollSpeed > 25 || swim > 0.3,
           wobble: wobbleRot
-        });
+        }));
 
         // Glossy bouncy jelly beans on the sloped trail
         state.jellyBeans.forEach((jb) => {
@@ -3714,6 +4157,7 @@
       document.addEventListener('visibilitychange', () => { if (document.hidden) releaseHop(); });
       document.addEventListener('contextmenu', (e) => e.preventDefault());
       eatGrassBtn.addEventListener('click', handleEatButton);
+      drinkBtn.addEventListener('click', handleDrinkButton);
       haveBabyBtn.addEventListener('click', handleBabyButton);
 
       muteBtn.addEventListener('click', () => {
@@ -3735,6 +4179,9 @@
         } else if (e.code === 'KeyE') {
           e.preventDefault();
           handleEatButton();
+        } else if (e.code === 'KeyD') {
+          e.preventDefault();
+          handleDrinkButton();
         } else if (e.code === 'KeyB') {
           e.preventDefault();
           handleBabyButton();
